@@ -47,6 +47,7 @@ jobs:
       CLOUDSMITH_ORG: ${{ vars.RELEASE_CLOUDSMITH_ORG }}
       CLOUDSMITH_REPO: ${{ vars.RELEASE_CLOUDSMITH_REPO }}
       CLOUDSMITH_SERVICE_SLUG: ${{ vars.RELEASE_CLOUDSMITH_SERVICE_SLUG }}
+      CLOUDSMITH_DEPS: ${{ secrets.CLOUDSMITH_DEPS_API_HOST != '' }}
 
     steps:
       - name: Check out the release
@@ -59,6 +60,23 @@ jobs:
         uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
         with:
           cache: false
+
+      # Later tasks run `yarn install` again, but then every package is already in the cache.
+      - name: Install the dependencies through Cloudsmith
+        if: env.CLOUDSMITH_DEPS == 'true'
+        env:
+          CLOUDSMITH_API_HOST: https://${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
+          CLOUDSMITH_ORG: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
+          CLOUDSMITH_SERVICE_SLUG: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
+          CLOUDSMITH_OIDC_AUDIENCE: https://github.com/${{ github.repository_owner }}
+          CLOUDSMITH_REPO: ${{ secrets.CLOUDSMITH_DEPS_REPO }}
+          NPM_DOMAIN: ${{ secrets.CLOUDSMITH_DEPS_NPM_DOMAIN }}
+        run: |
+          set -euo pipefail
+          token="$(cloudsmith credential-helper generic | jq -r .password)"
+          echo "::add-mask::${token}"
+          YARN_NPM_REGISTRY_SERVER="https://${NPM_DOMAIN}/${CLOUDSMITH_ORG}/${CLOUDSMITH_REPO}/" \
+            YARN_NPM_AUTH_TOKEN="${token}" YARN_NPM_ALWAYS_AUTH=true mise run install
 
       - name: Publish the bundle
         run: mise run publish:cloudsmith
