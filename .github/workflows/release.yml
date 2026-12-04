@@ -61,7 +61,7 @@ jobs:
         with:
           cache: false
 
-      # Later tasks run `yarn install` again, but then every package is already in the cache.
+      # Later tasks skip the install task. In hardened mode, a second install would query the public registry.
       - name: Install the dependencies through Cloudsmith
         if: env.CLOUDSMITH_DEPS == 'true'
         env:
@@ -77,6 +77,7 @@ jobs:
           echo "::add-mask::${token}"
           YARN_NPM_REGISTRY_SERVER="https://${NPM_DOMAIN}/${CLOUDSMITH_ORG}/${CLOUDSMITH_REPO}/" \
             YARN_NPM_AUTH_TOKEN="${token}" YARN_NPM_ALWAYS_AUTH=true mise run install
+          echo "MISE_TASK_SKIP=install" >> "$GITHUB_ENV"
 
       - name: Publish the bundle
         run: mise run publish:cloudsmith
