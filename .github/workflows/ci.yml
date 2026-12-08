@@ -60,6 +60,8 @@ jobs:
           CLOUDSMITH_OIDC_AUDIENCE: https://github.com/${{ github.repository_owner }}
           CLOUDSMITH_REPO: ${{ secrets.CLOUDSMITH_DEPS_REPO }}
           NPM_DOMAIN: ${{ secrets.CLOUDSMITH_DEPS_NPM_DOMAIN }}
+          # Cloudsmith writes some package metadata differently from npmjs. The lockfile checksums still apply.
+          YARN_ENABLE_HARDENED_MODE: "0"
         run: |
           set -euo pipefail
           token="$(cloudsmith credential-helper generic | jq -r .password)"
@@ -132,6 +134,8 @@ jobs:
           CLOUDSMITH_OIDC_AUDIENCE: https://github.com/${{ github.repository_owner }}
           CLOUDSMITH_REPO: ${{ secrets.CLOUDSMITH_DEPS_REPO }}
           NPM_DOMAIN: ${{ secrets.CLOUDSMITH_DEPS_NPM_DOMAIN }}
+          # Cloudsmith writes some package metadata differently from npmjs. The lockfile checksums still apply.
+          YARN_ENABLE_HARDENED_MODE: "0"
         run: |
           set -euo pipefail
           token="$(cloudsmith credential-helper generic | jq -r .password)"
