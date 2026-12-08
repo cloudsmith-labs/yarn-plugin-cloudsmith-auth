@@ -50,24 +50,32 @@ jobs:
       - name: Set up the toolchain with mise
         uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
 
+      - name: Get a Cloudsmith token
+        id: cloudsmith
+        if: env.CLOUDSMITH_DEPS == 'true'
+        # This commit is not released yet (cloudsmith-io/cloudsmith-cli-action#68). Pin the release after it is released.
+        uses: cloudsmith-io/cloudsmith-cli-action@4e28851a6a46749b89079390896177df331177f3
+        with:
+          api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
+          oidc-namespace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
+          oidc-service-slug: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
+          export-auth-token: "true"
+          configure-environment: "false"
+
       # Later tasks skip the install task. In hardened mode, a second install would query the public registry.
       - name: Install the dependencies through Cloudsmith
         if: env.CLOUDSMITH_DEPS == 'true'
         env:
-          CLOUDSMITH_API_HOST: https://${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
           CLOUDSMITH_ORG: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
-          CLOUDSMITH_SERVICE_SLUG: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
-          CLOUDSMITH_OIDC_AUDIENCE: https://github.com/${{ github.repository_owner }}
           CLOUDSMITH_REPO: ${{ secrets.CLOUDSMITH_DEPS_REPO }}
+          CLOUDSMITH_TOKEN: ${{ steps.cloudsmith.outputs.oidc-token }}
           NPM_DOMAIN: ${{ secrets.CLOUDSMITH_DEPS_NPM_DOMAIN }}
           # Cloudsmith writes some package metadata differently from npmjs. The lockfile checksums still apply.
           YARN_ENABLE_HARDENED_MODE: "0"
         run: |
           set -euo pipefail
-          token="$(cloudsmith credential-helper generic | jq -r .password)"
-          echo "::add-mask::${token}"
           YARN_NPM_REGISTRY_SERVER="https://${NPM_DOMAIN}/${CLOUDSMITH_ORG}/${CLOUDSMITH_REPO}/" \
-            YARN_NPM_AUTH_TOKEN="${token}" YARN_NPM_ALWAYS_AUTH=true mise run install
+            YARN_NPM_AUTH_TOKEN="${CLOUDSMITH_TOKEN}" YARN_NPM_ALWAYS_AUTH=true mise run install
           echo "MISE_TASK_SKIP=install" >> "$GITHUB_ENV"
 
       - name: Check the types and run the unit tests
@@ -124,24 +132,32 @@ jobs:
           # A poisoned cache entry restored here would end up in a release artifact.
           cache: false
 
+      - name: Get a Cloudsmith token
+        id: cloudsmith
+        if: env.CLOUDSMITH_DEPS == 'true'
+        # This commit is not released yet (cloudsmith-io/cloudsmith-cli-action#68). Pin the release after it is released.
+        uses: cloudsmith-io/cloudsmith-cli-action@4e28851a6a46749b89079390896177df331177f3
+        with:
+          api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
+          oidc-namespace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
+          oidc-service-slug: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
+          export-auth-token: "true"
+          configure-environment: "false"
+
       # Later tasks skip the install task. In hardened mode, a second install would query the public registry.
       - name: Install the dependencies through Cloudsmith
         if: env.CLOUDSMITH_DEPS == 'true'
         env:
-          CLOUDSMITH_API_HOST: https://${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
           CLOUDSMITH_ORG: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
-          CLOUDSMITH_SERVICE_SLUG: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
-          CLOUDSMITH_OIDC_AUDIENCE: https://github.com/${{ github.repository_owner }}
           CLOUDSMITH_REPO: ${{ secrets.CLOUDSMITH_DEPS_REPO }}
+          CLOUDSMITH_TOKEN: ${{ steps.cloudsmith.outputs.oidc-token }}
           NPM_DOMAIN: ${{ secrets.CLOUDSMITH_DEPS_NPM_DOMAIN }}
           # Cloudsmith writes some package metadata differently from npmjs. The lockfile checksums still apply.
           YARN_ENABLE_HARDENED_MODE: "0"
         run: |
           set -euo pipefail
-          token="$(cloudsmith credential-helper generic | jq -r .password)"
-          echo "::add-mask::${token}"
           YARN_NPM_REGISTRY_SERVER="https://${NPM_DOMAIN}/${CLOUDSMITH_ORG}/${CLOUDSMITH_REPO}/" \
-            YARN_NPM_AUTH_TOKEN="${token}" YARN_NPM_ALWAYS_AUTH=true mise run install
+            YARN_NPM_AUTH_TOKEN="${CLOUDSMITH_TOKEN}" YARN_NPM_ALWAYS_AUTH=true mise run install
           echo "MISE_TASK_SKIP=install" >> "$GITHUB_ENV"
 
       - name: Build the bundle
