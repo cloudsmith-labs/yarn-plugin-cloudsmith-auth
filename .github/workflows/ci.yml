@@ -19,6 +19,9 @@ jobs:
   test:
     name: Test the plugin (Yarn ${{ matrix.yarn }}, Node ${{ matrix.node }})
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write # exchanged for a Cloudsmith token through OIDC
     strategy:
       fail-fast: false
       matrix:
@@ -36,6 +39,7 @@ jobs:
     env:
       YARN_VERSION: ${{ matrix.yarn }}
       NODE_VERSION: ${{ matrix.node }}
+      CLOUDSMITH_DEPS: ${{ secrets.CLOUDSMITH_DEPS_API_HOST != '' }}
 
     steps:
       - name: Check out the repository
@@ -45,6 +49,33 @@ jobs:
 
       - name: Set up the toolchain with mise
         uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
+
+      - name: Get a Cloudsmith token
+        id: cloudsmith
+        if: env.CLOUDSMITH_DEPS == 'true'
+        uses: cloudsmith-io/cloudsmith-cli-action@b8b25737af58a0fbd0123926518dd334d23c4d5c # v3.5.0
+        with:
+          api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
+          oidc-namespace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
+          oidc-service-slug: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
+          export-auth-token: "true"
+          configure-environment: "false"
+
+      # Later tasks skip the install task. In hardened mode, a second install would query the public registry.
+      - name: Install the dependencies through Cloudsmith
+        if: env.CLOUDSMITH_DEPS == 'true'
+        env:
+          CLOUDSMITH_ORG: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
+          CLOUDSMITH_REPO: ${{ secrets.CLOUDSMITH_DEPS_REPO }}
+          CLOUDSMITH_TOKEN: ${{ steps.cloudsmith.outputs.oidc-token }}
+          NPM_DOMAIN: ${{ secrets.CLOUDSMITH_DEPS_NPM_DOMAIN }}
+          # Cloudsmith writes some package metadata differently from npmjs. The lockfile checksums still apply.
+          YARN_ENABLE_HARDENED_MODE: "0"
+        run: |
+          set -euo pipefail
+          YARN_NPM_REGISTRY_SERVER="https://${NPM_DOMAIN}/${CLOUDSMITH_ORG}/${CLOUDSMITH_REPO}/" \
+            YARN_NPM_AUTH_TOKEN="${CLOUDSMITH_TOKEN}" YARN_NPM_ALWAYS_AUTH=true mise run install
+          echo "MISE_TASK_SKIP=install" >> "$GITHUB_ENV"
 
       - name: Check the types and run the unit tests
         run: mise run test
@@ -82,6 +113,11 @@ jobs:
   build:
     name: Build the bundle
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write # exchanged for a Cloudsmith token through OIDC
+    env:
+      CLOUDSMITH_DEPS: ${{ secrets.CLOUDSMITH_DEPS_API_HOST != '' }}
 
     steps:
       - name: Check out the repository
@@ -94,6 +130,33 @@ jobs:
         with:
           # A poisoned cache entry restored here would end up in a release artifact.
           cache: false
+
+      - name: Get a Cloudsmith token
+        id: cloudsmith
+        if: env.CLOUDSMITH_DEPS == 'true'
+        uses: cloudsmith-io/cloudsmith-cli-action@b8b25737af58a0fbd0123926518dd334d23c4d5c # v3.5.0
+        with:
+          api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
+          oidc-namespace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
+          oidc-service-slug: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
+          export-auth-token: "true"
+          configure-environment: "false"
+
+      # Later tasks skip the install task. In hardened mode, a second install would query the public registry.
+      - name: Install the dependencies through Cloudsmith
+        if: env.CLOUDSMITH_DEPS == 'true'
+        env:
+          CLOUDSMITH_ORG: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
+          CLOUDSMITH_REPO: ${{ secrets.CLOUDSMITH_DEPS_REPO }}
+          CLOUDSMITH_TOKEN: ${{ steps.cloudsmith.outputs.oidc-token }}
+          NPM_DOMAIN: ${{ secrets.CLOUDSMITH_DEPS_NPM_DOMAIN }}
+          # Cloudsmith writes some package metadata differently from npmjs. The lockfile checksums still apply.
+          YARN_ENABLE_HARDENED_MODE: "0"
+        run: |
+          set -euo pipefail
+          YARN_NPM_REGISTRY_SERVER="https://${NPM_DOMAIN}/${CLOUDSMITH_ORG}/${CLOUDSMITH_REPO}/" \
+            YARN_NPM_AUTH_TOKEN="${CLOUDSMITH_TOKEN}" YARN_NPM_ALWAYS_AUTH=true mise run install
+          echo "MISE_TASK_SKIP=install" >> "$GITHUB_ENV"
 
       - name: Build the bundle
         run: mise run build
