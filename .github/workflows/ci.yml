@@ -48,12 +48,12 @@ jobs:
           persist-credentials: false
 
       - name: Set up the toolchain with mise
-        uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
       - name: Get a Cloudsmith token
         id: cloudsmith
         if: env.CLOUDSMITH_DEPS == 'true'
-        uses: cloudsmith-io/cloudsmith-cli-action@b8b25737af58a0fbd0123926518dd334d23c4d5c # v3.5.0
+        uses: cloudsmith-io/cloudsmith-cli-action@588ab68e633b5d891e63f9135ec265c053f2fedf # v3.5.1
         with:
           api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
           oidc-namespace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
@@ -105,7 +105,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up the toolchain with mise
-        uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
       - name: Run the hooks
         run: mise exec -- prek run --all-files --show-diff-on-failure
@@ -126,7 +126,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up the toolchain with mise
-        uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           # A poisoned cache entry restored here would end up in a release artifact.
           cache: false
@@ -134,7 +134,7 @@ jobs:
       - name: Get a Cloudsmith token
         id: cloudsmith
         if: env.CLOUDSMITH_DEPS == 'true'
-        uses: cloudsmith-io/cloudsmith-cli-action@b8b25737af58a0fbd0123926518dd334d23c4d5c # v3.5.0
+        uses: cloudsmith-io/cloudsmith-cli-action@588ab68e633b5d891e63f9135ec265c053f2fedf # v3.5.1
         with:
           api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
           oidc-namespace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
